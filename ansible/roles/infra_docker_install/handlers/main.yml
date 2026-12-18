@@ -1,2 +1,0 @@
-- name: Restart conection to group membership
-  ansible.builtin.meta: reset_connection

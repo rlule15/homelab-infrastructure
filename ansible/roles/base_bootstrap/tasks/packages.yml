@@ -21,4 +21,9 @@
         name:
           - qemu-guest-agent
         state: present
-      notify: Start QEMU Guest Agent
+
+    - name: Ensure QEMU Guest Agent is enabled and running
+      ansible.builtin.service:
+        name: qemu-guest-agent
+        state: started
+        enabled: true

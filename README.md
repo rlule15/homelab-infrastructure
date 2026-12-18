@@ -78,3 +78,24 @@ unrestricted rules separately. SSH authentication and listening ports stay uncha
 Test on a disposable VM with console access first. Keep the original session
 open while checking a new SSH connection from each trusted path and verifying
 that an untrusted client is blocked. A failed run can leave partial changes.
+
+Bootstrap also installs QEMU Guest Agent and checks its service on every run.
+Enable guest agent support in the Proxmox VM configuration before bootstrap.
+
+## Docker on Debian and Ubuntu
+
+The [Docker role](ansible/roles/infra_docker_install/) requires gathered facts
+and permission to use `become`. It configures Docker's APT repository, installs
+Docker Engine and the Buildx and Compose plugins, and enables the Docker service.
+Hosts outside the Debian OS family skip the role.
+
+Docker group membership grants root-level access to the host. The role adds
+no users by default. To grant access, list existing accounts in private inventory.
+
+```yaml
+infra_docker_install_users:
+  - example_operator
+```
+
+Start a new login session to pick up membership changes. Removing a name from
+the list leaves existing membership intact. Revoke access separately.

@@ -1,0 +1,3 @@
+---
+# Only explicitly authorized accounts should have access to the Docker daemon.
+infra_docker_install_users: []
