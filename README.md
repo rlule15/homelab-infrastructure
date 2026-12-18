@@ -1,2 +1,63 @@
 # homelab-infrastructure
 A place to document my personal homelab services, and the IaC I use to set them up.
+
+## Debian and Ubuntu bootstrap
+
+The [base_bootstrap role](ansible/roles/base_bootstrap/) upgrades packages,
+configures UFW and installs baseline tools. Failures stop processing for the
+affected host. Other OS families are skipped.
+
+The role requires gathered facts, Python 3 on the target, permission to
+use `become` and [community.general](ansible/requirements.yml) on the controller.
+Supply these settings in the private inventory. The example addresses are
+reserved for documentation.
+
+```yaml
+base_bootstrap_ssh_port: 22
+base_bootstrap_ssh_allowed_sources:
+  - "{{ trusted_clients_cidr }}"
+  - "{{ subnet_router_cidr }}"
+```
+
+Define the addresses once in private inventory group variables.
+
+```yaml
+trusted_clients_cidr: "192.0.2.0/24"
+subnet_router_cidr: "198.51.100.10/32"
+```
+
+Alternatively, the private deployment workflow can supply both addresses
+as a JSON array in the runner's `SSH_ALLOWED_SOURCES` environment variable.
+For example, set a GitHub Actions variable named `SSH_ALLOWED_SOURCES` to
+`["192.0.2.0/24","198.51.100.10/32"]` and map it into the deployment step.
+
+```yaml
+env:
+  SSH_ALLOWED_SOURCES: ${{ vars.SSH_ALLOWED_SOURCES }}
+```
+
+For this option, replace the inventory list above with the following lookup.
+It converts the environment string into the list expected by the role.
+
+```yaml
+base_bootstrap_ssh_allowed_sources: >-
+  {{ lookup('ansible.builtin.env', 'SSH_ALLOWED_SOURCES') | default('[]', true) | from_json }}
+```
+
+The port defaults to 22 and must match the running SSH server. The source
+list defaults to empty, which stops bootstrap before changes. Use canonical
+IPv4 or IPv6 CIDRs, including /32 or /128 for individual hosts. Before running
+the role, verify each CIDR and confirm the list covers your SSH client as
+seen by the host. The role does not validate individual CIDRs or check the
+active SSH connection. An incorrect list can block access or expose SSH.
+Include the automation host when it starts managing VMs. With source NAT,
+restrict individual remote clients through the VPN access policy.
+
+UFW defaults to denying inbound and allowing outbound traffic. The role adds
+SSH rules for the listed sources and leaves existing rules in place. Removing
+a source from inventory does not revoke access. Review and remove obsolete or
+unrestricted rules separately. SSH authentication and listening ports stay unchanged.
+
+Test on a disposable VM with console access first. Keep the original session
+open while checking a new SSH connection from each trusted path and verifying
+that an untrusted client is blocked. A failed run can leave partial changes.

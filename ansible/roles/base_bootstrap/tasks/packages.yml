@@ -1,5 +1,5 @@
-- name: Install basline system and Python packages
-  when: ansible_facts['os_family'] == "Debian"
+---
+- name: Install baseline system and Python packages
   become: true
   block:
     - name: Install baseline system and Python packages
@@ -16,14 +16,9 @@
           - python3-neovim
         state: present
 
-    - name: Install Proxmox guest os
+    - name: Install QEMU Guest Agent
       ansible.builtin.apt:
         name:
           - qemu-guest-agent
         state: present
-      become: true
       notify: Start QEMU Guest Agent
-  rescue:
-    - name: Debug message for failed package installation
-      ansible.builtin.debug:
-        msg: "Failed to install baseline system and Python packages. Please check the apt logs for more details."

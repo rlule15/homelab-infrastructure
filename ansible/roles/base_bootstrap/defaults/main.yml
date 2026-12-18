@@ -1,0 +1,5 @@
+---
+base_bootstrap_ssh_port: 22
+
+# Override in private inventory. An empty list stops bootstrap before changes.
+base_bootstrap_ssh_allowed_sources: []
