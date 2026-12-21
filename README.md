@@ -40,16 +40,18 @@ The example leaves them empty to stop bootstrap before changes. Running
 `docker.yml` independently skips bootstrap and its SSH checks.
 
 With Ansible and the [required collection](ansible/requirements.yml)
-installed, check the inventory and playbook syntax from the repository root
-without connecting to hosts. Set the role search path because `roles/` and
-`playbooks/` are sibling directories. Private automation needs the same
-role path relative to its checkout.
+installed, run these checks from the repository root without connecting
+to hosts. Changing into `ansible/` lets Ansible discover
+[ansible.cfg](ansible/ansible.cfg), which points to the local `roles/` directory.
 
 ```bash
-ansible-inventory -i ansible/inventory/example.yml --graph
-ANSIBLE_ROLES_PATH="$PWD/ansible/roles" ansible-playbook \
-  -i ansible/inventory/example.yml ansible/playbooks/site.yml --syntax-check
+cd ansible
+ansible-inventory -i inventory/example.yml --graph
+ansible-playbook -i inventory/example.yml playbooks/site.yml --syntax-check
 ```
+
+When running from another directory, set `ANSIBLE_CONFIG` to the absolute
+path of `ansible/ansible.cfg` in the checkout.
 
 ## Debian and Ubuntu bootstrap
 
