@@ -18,6 +18,39 @@ DHCP through cloud-init. The experimental `proxmox_cloned_vm` resource inherits
 these settings. Keep credentials and environment-specific values outside this
 public repository.
 
+## Ansible playbooks and inventory
+
+The [example inventory](ansible/inventory/example.yml) uses documentation
+addresses. Ansible includes members of child groups in their parent groups.
+
+| Playbook | Target | Example hosts |
+| --- | --- | --- |
+| [bootstrap.yml](ansible/playbooks/bootstrap.yml) | `linux_hosts` | `lx-test001`, `lx-trfk001`, `lx-web001` |
+| [docker.yml](ansible/playbooks/docker.yml) | `docker_hosts` | `lx-trfk001`, `lx-web001` |
+| [site.yml](ansible/playbooks/site.yml) | Bootstrap followed by Docker | Both groups in order |
+
+The example assumes both `traefik_hosts` and `website_hosts` use Docker.
+These groups describe intended workloads. The playbooks install neither
+application. Both roles currently skip hosts outside the Debian OS family.
+
+Keep the same target group names in the private inventory. Store shared
+settings in `group_vars/` and host exceptions in `host_vars/` beside that
+inventory. Set the trusted SSH sources described below before bootstrap.
+The example leaves them empty to stop bootstrap before changes. Running
+`docker.yml` independently skips bootstrap and its SSH checks.
+
+With Ansible and the [required collection](ansible/requirements.yml)
+installed, check the inventory and playbook syntax from the repository root
+without connecting to hosts. Set the role search path because `roles/` and
+`playbooks/` are sibling directories. Private automation needs the same
+role path relative to its checkout.
+
+```bash
+ansible-inventory -i ansible/inventory/example.yml --graph
+ANSIBLE_ROLES_PATH="$PWD/ansible/roles" ansible-playbook \
+  -i ansible/inventory/example.yml ansible/playbooks/site.yml --syntax-check
+```
+
 ## Debian and Ubuntu bootstrap
 
 The [base_bootstrap role](ansible/roles/base_bootstrap/) upgrades packages,

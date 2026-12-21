@@ -1,0 +1,6 @@
+---
+- name: Bootstrap Linux hosts
+  hosts: linux_hosts
+  gather_facts: true
+  roles:
+    - base_bootstrap

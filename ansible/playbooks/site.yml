@@ -1,0 +1,6 @@
+---
+- name: Bootstrap Linux hosts
+  ansible.builtin.import_playbook: bootstrap.yml
+
+- name: Install Docker on container hosts
+  ansible.builtin.import_playbook: docker.yml

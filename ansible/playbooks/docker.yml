@@ -1,0 +1,6 @@
+---
+- name: Install Docker on container hosts
+  hosts: docker_hosts
+  gather_facts: true
+  roles:
+    - infra_docker_install

@@ -1,0 +1,22 @@
+---
+# Documentation addresses only. Supply real hosts and variables privately.
+all:
+  children:
+    linux_hosts:
+      vars:
+        # Bootstrap stops until the private inventory specifies trusted CIDRs.
+        base_bootstrap_ssh_allowed_sources: []
+      hosts:
+        lx-test001:
+          ansible_host: 192.0.2.10
+      children:
+        docker_hosts:
+          children:
+            traefik_hosts:
+              hosts:
+                lx-trfk001:
+                  ansible_host: 192.0.2.11
+            website_hosts:
+              hosts:
+                lx-web001:
+                  ansible_host: 192.0.2.12
