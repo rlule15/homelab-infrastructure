@@ -17,3 +17,120 @@ Both templates should configure a user with two authorized SSH keys and use
 DHCP through cloud-init. The experimental `proxmox_cloned_vm` resource inherits
 these settings. Keep credentials and environment-specific values outside this
 public repository.
+
+## Ansible playbooks and inventory
+
+The [example inventory](ansible/inventory/example.yml) uses documentation
+addresses. Ansible includes members of child groups in their parent groups.
+
+| Playbook | Target | Example hosts |
+| --- | --- | --- |
+| [bootstrap.yml](ansible/playbooks/bootstrap.yml) | `linux_hosts` | `lx-test001`, `lx-trfk001`, `lx-web001` |
+| [docker.yml](ansible/playbooks/docker.yml) | `docker_hosts` | `lx-trfk001`, `lx-web001` |
+| [site.yml](ansible/playbooks/site.yml) | Bootstrap followed by Docker | Both groups in order |
+
+The example assumes both `traefik_hosts` and `website_hosts` use Docker.
+These groups describe intended workloads. The playbooks install neither
+application. Both roles currently skip hosts outside the Debian OS family.
+
+Keep the same target group names in the private inventory. Store shared
+settings in `group_vars/` and host exceptions in `host_vars/` beside that
+inventory. Set the trusted SSH sources described below before bootstrap.
+The example leaves them empty to stop bootstrap before changes. Running
+`docker.yml` independently skips bootstrap and its SSH checks.
+
+With Ansible and the [required collection](ansible/requirements.yml)
+installed, run these checks from the repository root without connecting
+to hosts. Changing into `ansible/` lets Ansible discover
+[ansible.cfg](ansible/ansible.cfg), which points to the local `roles/` directory.
+
+```bash
+cd ansible
+ansible-inventory -i inventory/example.yml --graph
+ansible-playbook -i inventory/example.yml playbooks/site.yml --syntax-check
+```
+
+When running from another directory, set `ANSIBLE_CONFIG` to the absolute
+path of `ansible/ansible.cfg` in the checkout.
+
+## Debian and Ubuntu bootstrap
+
+The [base_bootstrap role](ansible/roles/base_bootstrap/) upgrades packages,
+configures UFW and installs baseline tools. Failures stop processing for the
+affected host. Other OS families are skipped.
+
+The role requires gathered facts, Python 3 on the target, permission to
+use `become` and [community.general](ansible/requirements.yml) on the controller.
+Supply these settings in the private inventory. The example addresses are
+reserved for documentation.
+
+```yaml
+base_bootstrap_ssh_port: 22
+base_bootstrap_ssh_allowed_sources:
+  - "{{ trusted_clients_cidr }}"
+  - "{{ subnet_router_cidr }}"
+```
+
+Define the addresses once in private inventory group variables.
+
+```yaml
+trusted_clients_cidr: "192.0.2.0/24"
+subnet_router_cidr: "198.51.100.10/32"
+```
+
+Alternatively, the private deployment workflow can supply both addresses
+as a JSON array in the runner's `SSH_ALLOWED_SOURCES` environment variable.
+For example, set a GitHub Actions variable named `SSH_ALLOWED_SOURCES` to
+`["192.0.2.0/24","198.51.100.10/32"]` and map it into the deployment step.
+
+```yaml
+env:
+  SSH_ALLOWED_SOURCES: ${{ vars.SSH_ALLOWED_SOURCES }}
+```
+
+For this option, replace the inventory list above with the following lookup.
+It converts the environment string into the list expected by the role.
+
+```yaml
+base_bootstrap_ssh_allowed_sources: >-
+  {{ lookup('ansible.builtin.env', 'SSH_ALLOWED_SOURCES') | default('[]', true) | from_json }}
+```
+
+The port defaults to 22 and must match the running SSH server. The source
+list defaults to empty, which stops bootstrap before changes. Use canonical
+IPv4 or IPv6 CIDRs, including /32 or /128 for individual hosts. Before running
+the role, verify each CIDR and confirm the list covers your SSH client as
+seen by the host. The role does not validate individual CIDRs or check the
+active SSH connection. An incorrect list can block access or expose SSH.
+Include the automation host when it starts managing VMs. With source NAT,
+restrict individual remote clients through the VPN access policy.
+
+UFW defaults to denying inbound and allowing outbound traffic. The role adds
+SSH rules for the listed sources and leaves existing rules in place. Removing
+a source from inventory does not revoke access. Review and remove obsolete or
+unrestricted rules separately. SSH authentication and listening ports stay unchanged.
+
+Test on a disposable VM with console access first. Keep the original session
+open while checking a new SSH connection from each trusted path and verifying
+that an untrusted client is blocked. A failed run can leave partial changes.
+
+Bootstrap also installs QEMU Guest Agent and checks its service on every run.
+Enable guest agent support in the Proxmox VM configuration before bootstrap.
+
+## Docker on Debian and Ubuntu
+
+The [Docker role](ansible/roles/infra_docker_install/) requires gathered facts
+and permission to use `become`. It configures Docker's APT repository, installs
+Docker Engine and the Buildx and Compose plugins, and enables the Docker service.
+Hosts outside the Debian OS family skip the role.
+
+Docker group membership grants root-level access to the host. The role adds
+no users by default. To grant access, list existing accounts in private inventory.
+
+```yaml
+infra_docker_install_users:
+  - example_operator
+```
+
+Start a new login session to pick up membership changes. Removing a name from
+the list leaves existing membership intact. Revoke access separately.

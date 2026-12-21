@@ -1,11 +1,23 @@
-- name: Update linux machine
-  ansible.builtin.include_tasks:
-    file: updates.yml
+---
+- name: Bootstrap Debian-family hosts
+  when: ansible_facts['os_family'] == 'Debian'
+  block:
+    - name: Require a valid SSH port and a nonempty list of trusted networks
+      ansible.builtin.assert:
+        that:
+          - base_bootstrap_ssh_port is integer
+          - 1 <= base_bootstrap_ssh_port <= 65535
+          - base_bootstrap_ssh_allowed_sources is sequence
+          - base_bootstrap_ssh_allowed_sources is not string
+          - base_bootstrap_ssh_allowed_sources is not mapping
+          - base_bootstrap_ssh_allowed_sources | length > 0
+        fail_msg: Set the SSH port and trusted source CIDRs in the private inventory.
 
-- name: Install, configure and enable firewall
-  ansible.builtin.include_tasks:
-    file: firewall.yml
+    - name: Update system packages
+      ansible.builtin.include_tasks: updates.yml
 
-- name: Install baseline system and Python packages
-  ansible.builtin.include_tasks:
-    file: packages.yml
+    - name: Configure the host firewall
+      ansible.builtin.include_tasks: firewall.yml
+
+    - name: Install baseline packages
+      ansible.builtin.include_tasks: packages.yml

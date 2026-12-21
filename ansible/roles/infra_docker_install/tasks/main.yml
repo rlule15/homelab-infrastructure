@@ -1,0 +1,10 @@
+---
+- name: Install Docker on Debian-family hosts
+  when: ansible_facts['os_family'] == 'Debian'
+  become: true
+  block:
+    - name: Configure Docker repository prerequisites
+      ansible.builtin.include_tasks: debian.yml
+
+    - name: Install Docker and configure access
+      ansible.builtin.include_tasks: docker_install.yml

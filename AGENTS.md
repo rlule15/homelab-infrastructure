@@ -181,6 +181,16 @@ This repository is both a personal learning project and a professional portfolio
 - Identify opportunities to improve my understanding of infrastructure, automation, networking, security, and DevOps.
 - Prefer solutions that I can understand, maintain, and explain during technical interviews.
 
+
+## Response Style & Teaching Guidelines
+- Detailed, thorough responses are welcome when they teach infrastructure, security, automation, or trade-offs.
+- Prefer structured sections, tables, diffs, and concrete examples over unformatted blocks of prose.
+- Always ground explanations in this repository's actual files, variables, modules, and workflows rather than generic textbook advice.
+- When explaining a change or concept, cover: (1) what changed, (2) why it works, (3) edge cases or failure modes, and (4) how you might defend it in a technical interview.
+- Keep validation reporting explicit: list every command run, whether it passed/failed/was skipped, and any environment gaps.
+- Do not pad responses with filler, apologies, or restatements of the prompt; earn every paragraph with technical substance.
+- For quick status checks or minor edits, keep the lead concise, then optionally append a deeper "Technical Notes" section.
+
 ## Workflow
 
 For significant tasks:
