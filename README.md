@@ -1,6 +1,24 @@
 # homelab-infrastructure
 A place to document my personal homelab services, and the IaC I use to set them up.
 
+## Terraform validation
+
+[Terraform CI](.github/workflows/terraform-ci.yml) runs on pull requests targeting
+`main` or `dev` and supports manual runs. It uses Terraform 1.17.3 and TFLint
+0.66.0. The configuration requires Terraform 1.2 or newer for lifecycle
+postconditions. To reproduce the checks locally, run these commands from
+`terraform/` with access to the provider registry or a local mirror.
+
+```sh
+terraform fmt -check -recursive
+terraform init -backend=false -input=false -lockfile=readonly
+terraform validate -no-color
+tflint --recursive
+```
+
+Initialization uses the committed provider lock file. These checks require
+no Proxmox credentials and do not verify live template IDs or permissions.
+
 ## Proxmox VM templates
 
 The [Terraform configuration](terraform/) looks up two existing templates on
