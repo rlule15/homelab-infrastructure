@@ -61,6 +61,7 @@ affected host. Other OS families are skipped.
 
 The role requires gathered facts, Python 3 on the target, permission to
 use `become` and [community.general](ansible/requirements.yml) on the controller.
+The pinned collection requires `ansible-core` 2.19 or newer on the controller.
 Supply these settings in the private inventory. The example addresses are
 reserved for documentation.
 
