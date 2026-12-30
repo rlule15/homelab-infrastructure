@@ -29,7 +29,7 @@ operator is responsible for matching each ID to the correct guest OS.
 | Input | Purpose |
 | --- | --- |
 | `ubuntu_template_vm_id` | Source for the full clone `lx-test001` |
-| `rhel10_template_vm_id` | RHEL 10 template lookup for future clones |
+| `rhel10_template_vm_id` | Source for the full clone `lx-test002` |
 
 Both templates should configure a user with two authorized SSH keys and use
 DHCP through cloud-init. The experimental `proxmox_cloned_vm` resource inherits
