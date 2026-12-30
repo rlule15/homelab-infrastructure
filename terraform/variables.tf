@@ -18,4 +18,8 @@ variable "ubuntu_template_vm_id" {
   description = "The VM ID of the existing Ubuntu template in Proxmox."
   type        = number
 }
+variable "rhel10_template_vm_id" {
+  description = "The VM ID of the existing RHEL 10 template in Proxmox."
+  type        = number
+}
 
