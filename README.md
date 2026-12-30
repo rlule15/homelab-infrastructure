@@ -80,10 +80,12 @@ affected host. Other OS families are skipped.
 The role requires gathered facts, Python 3 on the target, permission to
 use `become` and [community.general](ansible/requirements.yml) on the controller.
 The controller needs `ansible-core` 2.19 or newer, Git and access to GitHub.
-From the `ansible/` directory, run `ansible-galaxy collection install -r requirements.yml`.
-This fetches the pinned [community.general 14.1.0 release commit](https://github.com/ansible-collections/community.general/commit/cc761228a823927e5e9e85a6d8b0683aa0269ddd)
-directly from GitHub. Installation still requires Galaxy to resolve the
-`community.library_inventory_filtering_v1` dependency.
+From the `ansible/` directory, run
+`ansible-galaxy collection install --offline --no-deps -r requirements.yml`.
+Git fetches the pinned `community.general` 14.1.0 commit. CI skips all transitive
+dependencies to avoid Galaxy lookups and runs `ansible-lint --offline`.
+The UFW tasks work without the inventory filtering library. Review dependencies
+before adding new plugins or upgrading the collection.
 
 Supply these settings in the private inventory. The example addresses are
 reserved for documentation.
