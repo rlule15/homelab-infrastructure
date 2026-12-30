@@ -1,0 +1,6 @@
+---
+- name: Provision local administrators on RHEL
+  hosts: rhel_hosts
+  gather_facts: true
+  roles:
+    - rhel_admin

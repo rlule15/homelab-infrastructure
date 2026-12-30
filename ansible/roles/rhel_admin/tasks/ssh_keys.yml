@@ -1,0 +1,35 @@
+---
+- name: Create the administrator SSH directory
+  ansible.builtin.file:
+    path: "{{ rhel_admin_account.home }}/.ssh"
+    state: directory
+    mode: "0700"
+
+- name: Check whether the account has an authorized keys file
+  ansible.builtin.stat:
+    path: "{{ rhel_admin_account.home }}/.ssh/authorized_keys"
+  register: rhel_admin_keys_file
+
+- name: Check for existing authorizations by key material
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -F
+      - -q
+      - --
+      - "{{ item.split()[1] }}"
+      - "{{ rhel_admin_account.home }}/.ssh/authorized_keys"
+  loop: "{{ rhel_admin_ssh_public_keys }}"
+  register: rhel_admin_key_checks
+  changed_when: false
+  failed_when: rhel_admin_key_checks.rc not in [0, 1]
+  when: rhel_admin_keys_file.stat.exists
+
+- name: Append missing public keys without replacing restricted entries
+  ansible.builtin.lineinfile:
+    path: "{{ rhel_admin_account.home }}/.ssh/authorized_keys"
+    line: "{{ item.item }}"
+    create: true
+    mode: "0600"
+  loop: "{{ rhel_admin_key_checks.results }}"
+  when: item.rc | default(1) == 1

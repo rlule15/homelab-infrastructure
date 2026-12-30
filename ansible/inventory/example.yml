@@ -10,6 +10,10 @@ all:
         lx-test001:
           ansible_host: 192.0.2.10
       children:
+        rhel_hosts:
+          hosts:
+            lx-test002:
+              ansible_host: 192.0.2.11
         docker_hosts:
           children:
             traefik_hosts:

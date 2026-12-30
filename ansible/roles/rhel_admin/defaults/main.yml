@@ -1,0 +1,3 @@
+---
+rhel_admin_force_password_change: true
+rhel_admin_ssh_public_keys: []

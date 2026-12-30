@@ -1,0 +1,99 @@
+---
+- name: Require Red Hat Enterprise Linux and a dedicated account name
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'RedHat'
+      - rhel_admin_username is defined
+      - rhel_admin_username is string
+      - rhel_admin_username is match('^[a-z_][a-z0-9_-]{0,31}$')
+      - rhel_admin_username != 'root'
+    fail_msg: Set a non-root rhel_admin_username on RHEL hosts only.
+
+- name: Check for an existing account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ rhel_admin_username }}"
+    fail_key: false
+
+- name: Refuse to promote an unrelated account
+  vars:
+    account: "{{ ansible_facts['getent_passwd'][rhel_admin_username] }}"
+  ansible.builtin.assert:
+    that:
+      - >-
+        account is none or
+        (account[1] | int >= 1000 and
+         account[3] == 'Ansible managed RHEL administrator')
+    fail_msg: The username is already in use. Choose a dedicated admin username.
+
+- name: Require a SHA-512 crypt hash for initial account creation
+  ansible.builtin.assert:
+    that:
+      - rhel_admin_password_hash is defined
+      - rhel_admin_password_hash is string
+      - >-
+        rhel_admin_password_hash is match(
+          '^[$]6[$](rounds=[0-9]+[$])?[./A-Za-z0-9]{1,16}[$][./A-Za-z0-9]{86}$'
+        )
+  when: ansible_facts['getent_passwd'][rhel_admin_username] is none
+  no_log: true
+
+- name: Validate administrator policy settings
+  ansible.builtin.assert:
+    that:
+      - rhel_admin_force_password_change is boolean
+      - rhel_admin_ssh_public_keys | type_debug == 'list'
+
+- name: Require one OpenSSH public key per entry without key options
+  ansible.builtin.assert:
+    that:
+      - >-
+        item is string and item is match(
+          '^(ssh-|ecdsa-|sk-)[^\s]+ [A-Za-z0-9+/]+=*( [^\r\n]*)?\Z'
+        )
+  loop: "{{ rhel_admin_ssh_public_keys }}"
+  no_log: true
+
+- name: Verify public key encoding on the controller
+  ansible.builtin.command:
+    argv: [ssh-keygen, -l, -f, "-"]
+    stdin: "{{ item }}"
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  loop: "{{ rhel_admin_ssh_public_keys }}"
+
+- name: Create the local administrator and maintain wheel membership
+  become: true
+  ansible.builtin.user:
+    name: "{{ rhel_admin_username }}"
+    comment: Ansible managed RHEL administrator
+    groups: wheel
+    append: true
+    create_home: true
+    shell: /bin/bash
+    password: "{{ rhel_admin_password_hash | default(omit) }}"
+    update_password: on_create
+    state: present
+  no_log: true
+  register: rhel_admin_account
+
+- name: Require a password change on the first login of a new administrator
+  become: true
+  ansible.builtin.command:
+    argv: [chage, -d, "0", "{{ rhel_admin_username }}"]
+  changed_when: true
+  when:
+    - rhel_admin_force_password_change
+    - ansible_facts['getent_passwd'][rhel_admin_username] is none
+
+- name: Manage SSH access as the administrator
+  ansible.builtin.include_tasks:
+    file: ssh_keys.yml
+    apply:
+      become: true
+      become_user: "{{ rhel_admin_username }}"
+  when:
+    - rhel_admin_ssh_public_keys | length > 0
+    - not ansible_check_mode

@@ -43,13 +43,14 @@ addresses. Ansible includes members of child groups in their parent groups.
 
 | Playbook | Target | Example hosts |
 | --- | --- | --- |
-| [bootstrap.yml](ansible/playbooks/bootstrap.yml) | `linux_hosts` | `lx-test001`, `lx-trfk001`, `lx-web001` |
+| [bootstrap.yml](ansible/playbooks/bootstrap.yml) | `linux_hosts` | `lx-test002` (skipped), `lx-test001`, `lx-trfk001`, `lx-web001` |
+| [rhel_admin.yml](ansible/playbooks/rhel_admin.yml) | `rhel_hosts` | `lx-test002` |
 | [docker.yml](ansible/playbooks/docker.yml) | `docker_hosts` | `lx-trfk001`, `lx-web001` |
 | [site.yml](ansible/playbooks/site.yml) | Bootstrap followed by Docker | Both groups in order |
 
 The example assumes both `traefik_hosts` and `website_hosts` use Docker.
 These groups describe intended workloads. The playbooks install neither
-application. Both roles currently skip hosts outside the Debian OS family.
+application. The bootstrap and Docker roles skip hosts outside the Debian OS family.
 
 Keep the same target group names in the private inventory. Store shared
 settings in `group_vars/` and host exceptions in `host_vars/` beside that
@@ -66,10 +67,55 @@ to hosts. Changing into `ansible/` lets Ansible discover
 cd ansible
 ansible-inventory -i inventory/example.yml --graph
 ansible-playbook -i inventory/example.yml playbooks/site.yml --syntax-check
+ansible-playbook -i inventory/example.yml playbooks/rhel_admin.yml --syntax-check
 ```
 
 When running from another directory, set `ANSIBLE_CONFIG` to the absolute
 path of `ansible/ansible.cfg` in the checkout.
+
+## RHEL administrator for Cockpit
+
+The standalone [rhel_admin playbook](ansible/playbooks/rhel_admin.yml) targets
+`rhel_hosts` and is excluded from `site.yml`. It requires an existing connection
+with privilege escalation. The [role](ansible/roles/rhel_admin/tasks/main.yml)
+rejects non-RHEL hosts and adds a local user to `wheel`, preserving other groups.
+Verify that the host grants password-authenticated sudo to `wheel`. This can
+grant full root privileges. Cockpit must already be enabled and reachable.
+The role leaves Cockpit, SSH daemon settings, sudo policy and the firewall unchanged.
+
+- Set `rhel_admin_username` in private inventory, for example `opsadmin`.
+  Use a new name. The role checks the account comment and UID on subsequent
+  runs to avoid promoting unrelated users. Keep the managed comment intact.
+- Generate a unique temporary password per account and host in 1Password.
+  Save it there and enter it at the interactive `openssl passwd -6` prompt.
+  Supply only the resulting SHA-512 crypt hash as `rhel_admin_password_hash`
+  via private secrets during creation. Never commit either value.
+- `rhel_admin_force_password_change` defaults to `true`. On creation the role
+  runs `chage -d 0`. Sign in with the temporary password and set a personal
+  password before requesting administrative access. Keep console access
+  available if Cockpit cannot complete the change or SSH prompts for it.
+  Later runs preserve the password. If provisioning stops between creation
+  and expiration, verify expiration and enforce it manually before handoff.
+  Changing the username does not remove the old account.
+
+### Optional administrator SSH keys
+
+Verify each public key fingerprint on its device with `ssh-keygen -lf <file.pub>`.
+Supply the complete public lines through private inventory, for example:
+
+```yaml
+rhel_admin_ssh_public_keys:
+  - "{{ laptop_ssh_public_key }}"
+  - "{{ desktop_ssh_public_key }}"
+```
+
+Keep private keys on their devices or in 1Password. The controller needs
+`ssh-keygen`. The remote automation user must be able to become the new
+administrator (unprivileged task execution may require `setfacl`).
+The role appends missing keys to `~/.ssh/authorized_keys` as that user.
+An empty list (default) leaves access unchanged. Removing a key from the list
+does not revoke it. Remove lost or retired keys from the host separately.
+Check mode skips SSH file changes. SSH keys do not replace the Cockpit password.
 
 ## Debian and Ubuntu bootstrap
 
