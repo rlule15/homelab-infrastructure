@@ -1,2 +1,5 @@
+---
 collections:
-  - name: community.general
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: cc761228a823927e5e9e85a6d8b0683aa0269ddd  # 14.1.0

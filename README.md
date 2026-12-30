@@ -1,6 +1,24 @@
 # homelab-infrastructure
 A place to document my personal homelab services, and the IaC I use to set them up.
 
+## Terraform validation
+
+[Terraform CI](.github/workflows/terraform-ci.yml) runs on pull requests targeting
+`main` or `dev` and supports manual runs. It uses Terraform 1.17.3 and TFLint
+0.66.0. The configuration requires Terraform 1.2 or newer for lifecycle
+postconditions. To reproduce the checks locally, run these commands from
+`terraform/` with access to the provider registry or a local mirror.
+
+```sh
+terraform fmt -check -recursive
+terraform init -backend=false -input=false -lockfile=readonly
+terraform validate -no-color
+tflint --recursive
+```
+
+Initialization uses the committed provider lock file. These checks require
+no Proxmox credentials and do not verify live template IDs or permissions.
+
 ## Proxmox VM templates
 
 The [Terraform configuration](terraform/) looks up two existing templates on
@@ -11,7 +29,7 @@ operator is responsible for matching each ID to the correct guest OS.
 | Input | Purpose |
 | --- | --- |
 | `ubuntu_template_vm_id` | Source for the full clone `lx-test001` |
-| `rhel10_template_vm_id` | RHEL 10 template lookup for future clones |
+| `rhel10_template_vm_id` | Source for the full clone `lx-test002` |
 
 Both templates should configure a user with two authorized SSH keys and use
 DHCP through cloud-init. The experimental `proxmox_cloned_vm` resource inherits
@@ -61,6 +79,14 @@ affected host. Other OS families are skipped.
 
 The role requires gathered facts, Python 3 on the target, permission to
 use `become` and [community.general](ansible/requirements.yml) on the controller.
+The controller needs `ansible-core` 2.19 or newer, Git and access to GitHub.
+From the `ansible/` directory, run
+`ansible-galaxy collection install --offline --no-deps -r requirements.yml`.
+Git fetches the pinned `community.general` 14.1.0 commit. CI skips all transitive
+dependencies to avoid Galaxy lookups and runs `ansible-lint --offline`.
+The UFW tasks work without the inventory filtering library. Review dependencies
+before adding new plugins or upgrading the collection.
+
 Supply these settings in the private inventory. The example addresses are
 reserved for documentation.
 

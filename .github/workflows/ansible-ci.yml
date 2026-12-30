@@ -5,23 +5,28 @@ on:
     branches:
       - main
       - dev
-    paths:
-      - 'ansible/**'
+
+permissions:
+  contents: read
 
 jobs:
   ansible-lint:
     name: Ansible Lint
-    runs-on: ubuntu-latest
-    environment: development
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
-      - name: Run ansible-lint
-        uses: ansible/ansible-lint@main
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          args: ""
-          setup_python: "true"
+          persist-credentials: false
+      - name: Install pinned collections from GitHub
+        working-directory: ansible
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ansible-installer"
+          "$RUNNER_TEMP/ansible-installer/bin/pip" install ansible-core==2.20.12
+          "$RUNNER_TEMP/ansible-installer/bin/ansible-galaxy" collection install --offline --no-deps -r requirements.yml
+      - name: Run ansible-lint
+        uses: ansible/ansible-lint@b5609548ec49df35aabb89b6cb71de8f398cd195 # v26.11.1
+        with:
           python_version: "3.14"
           working_directory: "${{ github.workspace }}/ansible" # Set the working directory to the ansible folder
-          requirements_file: "requirements.yml"
-
-
+          args: "--offline"
